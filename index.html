@@ -1,0 +1,2760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>建築計算機 | Architectural Calculator</title>
+  <style>
+    /* ==========================================================================
+       Design Tokens & Reset
+       ========================================================================== */
+    :root {
+      --bg-base: #F4F5F7;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F8F9FA;
+      --border: #D5D9DF;
+      --border-strong: #B8C0CC;
+      --text-main: #1D2228;
+      --text-sub: #5A6470;
+      --text-muted: #7B8591;
+      --accent: #1F4E79;
+      --accent-hover: #173C5E;
+      --accent-bg: #EEF4F9;
+      --ok: #1F6F4A;
+      --ok-bg: #EAF4EF;
+      --ok-border: #B5D9C7;
+      --warn: #8A5A00;
+      --warn-bg: #FBF4E4;
+      --warn-border: #E6CE97;
+      --err: #B83227;
+      --err-bg: #FCEEEB;
+      --err-border: #E8B8B3;
+      --radius: 3px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Header & Top Navigation (5 Tabs)
+       ========================================================================== */
+    .app-header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0 8px;
+      border-bottom: 1px solid #ECEFF2;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      margin-left: 6px;
+    }
+
+    .header-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 2px;
+    }
+
+    .nav-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-tab {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-sub);
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-main);
+      background-color: var(--bg-subtle);
+    }
+
+    .nav-tab.is-active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 5px;
+      font-size: 11px;
+      font-weight: 600;
+      background-color: #E7ECF2;
+      color: var(--accent);
+      border-radius: 2px;
+    }
+
+    .nav-tab.is-active .tab-badge {
+      background-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    /* ==========================================================================
+       Layout & Cards
+       ========================================================================== */
+    .app-main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.is-active {
+      display: block;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .panel-desc {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #E5E8EC;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .grid-12 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 640px) {
+      .grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (min-width: 860px) {
+      .grid-12 {
+        grid-template-columns: 5fr 7fr;
+      }
+      .grid-12-stair {
+        grid-template-columns: 4fr 8fr;
+      }
+    }
+
+    /* ==========================================================================
+       Form Controls & Buttons
+       ========================================================================== */
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .field-hint {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-control,
+    .select-control {
+      width: 100%;
+      min-height: 38px;
+      padding: 7px 10px;
+      font-size: 14px;
+      color: var(--text-main);
+      background-color: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .input-num {
+      text-align: right;
+      padding-right: 40px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .input-num-prefix {
+      padding-left: 36px;
+      padding-right: 10px;
+    }
+
+    .input-control:focus,
+    .select-control:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .input-unit {
+      position: absolute;
+      right: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .input-prefix {
+      position: absolute;
+      left: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      background-color: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s, border-color 0.12s;
+    }
+
+    .btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: #9AA4B2;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--err);
+      border-color: var(--err-border);
+      background-color: #FFFFFF;
+    }
+
+    .btn-danger:hover {
+      background-color: var(--err-bg);
+    }
+
+    .btn-sm {
+      min-height: 30px;
+      padding: 4px 9px;
+      font-size: 11px;
+    }
+
+    .btn-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background-color: #FFFFFF;
+    }
+
+    .btn-group-item {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      padding: 7px 12px;
+      min-height: 36px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    .btn-group-item:last-child {
+      border-right: none;
+    }
+
+    .btn-group-item.is-active {
+      background-color: var(--accent);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-main);
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    /* Quick module buttons */
+    .quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quick-btn {
+      appearance: none;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 4px 8px;
+      min-height: 30px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .quick-btn:hover {
+      background-color: var(--accent-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ==========================================================================
+       Save Bar (Common to Tabs 1-4)
+       ========================================================================== */
+    .save-bar {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .save-bar-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .save-bar-input {
+      flex: 1 1 220px;
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 13px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .save-bar-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* ==========================================================================
+       KPI / Result Boxes & Badges
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .kpi-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid #E2E6EC;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-bottom: 3px;
+    }
+
+    .kpi-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-val-lg {
+      font-size: 20px;
+      color: var(--accent);
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 2px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-neutral {
+      background-color: #EDF0F3;
+      color: var(--text-sub);
+      border-color: var(--border);
+    }
+
+    .badge-ok {
+      background-color: var(--ok-bg);
+      color: var(--ok);
+      border-color: var(--ok-border);
+    }
+
+    .badge-warn {
+      background-color: var(--warn-bg);
+      color: var(--warn);
+      border-color: var(--warn-border);
+    }
+
+    .badge-err {
+      background-color: var(--err-bg);
+      color: var(--err);
+      border-color: var(--err-border);
+    }
+
+    .text-ok { color: var(--ok); }
+    .text-warn { color: var(--warn); }
+    .text-err { color: var(--err); }
+
+    /* Formula & Notice Boxes */
+    .formula-box {
+      background-color: #F7F9FB;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .formula-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 6px;
+    }
+
+    .formula-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.7;
+    }
+
+    .note-box {
+      background-color: #F7F8FA;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--text-sub);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.6;
+    }
+
+    /* ==========================================================================
+       Guide Sub-tabs & Reference Tables
+       ========================================================================== */
+    .sub-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .sub-tab {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      cursor: pointer;
+      border-radius: 3px 3px 0 0;
+      margin-bottom: -1px;
+    }
+
+    .sub-tab.is-active {
+      background-color: #FFFFFF;
+      border-color: var(--border);
+      color: var(--accent);
+    }
+
+    .guide-pane {
+      display: none;
+    }
+
+    .guide-pane.is-active {
+      display: block;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #E5E8EC;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .data-table th {
+      background-color: var(--bg-subtle);
+      color: var(--text-sub);
+      font-weight: 600;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .data-table tr.clickable-row {
+      cursor: pointer;
+    }
+
+    .data-table tr.clickable-row:hover td {
+      background-color: var(--accent-bg);
+    }
+
+    .num-cell {
+      text-align: right !important;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .def-list {
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .def-item {
+      border: 1px solid #E5E8EC;
+      background-color: var(--bg-subtle);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .def-term {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+
+    .def-desc {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.6;
+    }
+
+    /* ==========================================================================
+       CAD Style SVG Containers
+       ========================================================================== */
+    .svg-box {
+      border: 1px solid var(--border);
+      background-color: #FAFBFD;
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .svg-box svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .cad-line {
+      stroke: #1D2228;
+      stroke-width: 1.5;
+      fill: none;
+    }
+
+    .cad-dim {
+      stroke: #5A6470;
+      stroke-width: 0.9;
+      fill: none;
+    }
+
+    .cad-aux {
+      stroke: #9AA4B2;
+      stroke-width: 0.8;
+      stroke-dasharray: 4, 3;
+      fill: none;
+    }
+
+    .cad-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      fill: #1D2228;
+    }
+
+    .cad-text-accent {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      fill: #1F4E79;
+    }
+
+    /* ==========================================================================
+       Saved List Panel
+       ========================================================================== */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .saved-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .saved-item {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .saved-item.is-fav {
+      border-left: 3px solid var(--accent);
+    }
+
+    .saved-item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .saved-title-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .star-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 2px;
+      cursor: pointer;
+      color: #A0AAB5;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .star-btn.is-fav {
+      color: var(--accent);
+    }
+
+    .saved-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .saved-date {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .saved-summary {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-sub);
+      background-color: var(--bg-subtle);
+      border: 1px solid #E5E8EC;
+      border-radius: 2px;
+      padding: 6px 10px;
+      word-break: break-all;
+    }
+
+    .saved-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .saved-edit-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .io-bar {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       Toast Notification
+       ========================================================================== */
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background-color: #1D2228;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 500;
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+    }
+
+    .toast.is-show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       HEADER & TOP 5-TAB NAVIGATION
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <!-- 製図三角定規風のシンプルな線画SVGマーク -->
+          <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <polygon points="3,20 21,20 3,4"></polygon>
+            <polygon points="6.5,16.5 13.5,16.5 6.5,10.5"></polygon>
+            <line x1="7" y1="20" x2="7" y2="18.2"></line>
+            <line x1="11" y1="20" x2="11" y2="18.2"></line>
+            <line x1="15" y1="20" x2="15" y2="18.2"></line>
+          </svg>
+          <h1 class="brand-title">建築計算機<span class="brand-sub mono">ARCH-CALC</span></h1>
+        </div>
+        <div class="header-meta">設計・製図実務ユーティリティ</div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="計算ツール切替">
+        <button type="button" class="nav-tab is-active" data-tab="unit">単位変換</button>
+        <button type="button" class="nav-tab" data-tab="ratio">建蔽率・容積率</button>
+        <button type="button" class="nav-tab" data-tab="stair">階段計算</button>
+        <button type="button" class="nav-tab" data-tab="slope">勾配計算</button>
+        <button type="button" class="nav-tab" data-tab="saved">
+          保存済み
+          <span id="saved-count-badge" class="tab-badge mono">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="app-main">
+
+    <!-- ======================================================================
+         TAB 1: 単位変換
+         ====================================================================== -->
+    <section id="panel-unit" class="panel is-active">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">単位変換</h2>
+          <p class="panel-desc">いずれかの欄に数値を入力すると、他のすべての単位へリアルタイム換算します。</p>
+        </div>
+        <button type="button" id="btn-clear-unit" class="btn">すべてクリア</button>
+      </div>
+
+      <!-- 共通保存バー -->
+      <div class="save-bar">
+        <span class="save-bar-label">結果の保存</span>
+        <input type="text" id="memo-unit" class="save-bar-input" placeholder="メモ・案件名（任意・空欄時は自動命名）">
+        <button type="button" class="btn btn-primary btn-save-trigger" data-save-tool="unit">結果を保存</button>
+      </div>
+
+      <!-- 長さ変換 -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">長さ変換（メートル法・尺貫法）</h3>
+          <div class="quick-bar">
+            <span class="field-hint">モジュール:</span>
+            <button type="button" class="quick-btn" data-mm="455">455 (半間/2)</button>
+            <button type="button" class="quick-btn" data-mm="910">910 (半間)</button>
+            <button type="button" class="quick-btn" data-mm="1820">1820 (1間)</button>
+            <button type="button" class="quick-btn" data-mm="2730">2730 (1.5間)</button>
+            <button type="button" class="quick-btn" data-mm="3640">3640 (2間)</button>
+            <button type="button" class="quick-btn" data-mm="1000">1000 (1m)</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="u-mm" class="field-label">ミリメートル <span class="field-hint mono">mm</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-mm" data-lunit="mm" class="input-control input-num len-inp" placeholder="0">
+              <span class="input-unit mono">mm</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-cm" class="field-label">センチメートル <span class="field-hint mono">cm</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-cm" data-lunit="cm" class="input-control input-num len-inp" placeholder="0">
+              <span class="input-unit mono">cm</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-m" class="field-label">メートル <span class="field-hint mono">m</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-m" data-lunit="m" class="input-control input-num len-inp" placeholder="0">
+              <span class="input-unit mono">m</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-sun" class="field-label">寸 <span class="field-hint mono">1寸=30.303mm</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-sun" data-lunit="sun" class="input-control input-num len-inp" placeholder="0">
+              <span class="input-unit">寸</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-shaku" class="field-label">尺 <span class="field-hint mono">1尺=303.03mm</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-shaku" data-lunit="shaku" class="input-control input-num len-inp" placeholder="0">
+              <span class="input-unit">尺</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-ken" class="field-label">間 <span class="field-hint mono">1間=1818.18mm</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-ken" data-lunit="ken" class="input-control input-num len-inp" placeholder="0">
+              <span class="input-unit">間</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 面積変換 -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">面積変換（㎡・坪・畳）</h3>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="u-jo-std" class="field-hint">畳の基準:</label>
+            <select id="u-jo-std" class="select-control" style="width:auto; min-height:30px; padding:3px 8px; font-size:12px;">
+              <option value="1.62">法定 (1.62 ㎡)</option>
+              <option value="1.548">江戸間 (1.548 ㎡)</option>
+              <option value="1.656">中京間 (1.656 ㎡)</option>
+              <option value="1.824">京間 (1.824 ㎡)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="u-sqm" class="field-label">平方メートル <span class="field-hint">㎡</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-sqm" data-aunit="sqm" class="input-control input-num area-inp" placeholder="0">
+              <span class="input-unit">㎡</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-tsubo" class="field-label">坪 <span class="field-hint mono">1坪=3.305785㎡</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-tsubo" data-aunit="tsubo" class="input-control input-num area-inp" placeholder="0">
+              <span class="input-unit">坪</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="u-jo" class="field-label">畳 <span id="u-jo-hint" class="field-hint mono">1畳=1.62㎡</span></label>
+            <div class="input-wrap">
+              <input type="number" step="any" id="u-jo" data-aunit="jo" class="input-control input-num area-inp" placeholder="0">
+              <span class="input-unit">畳</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: 建蔽率・容積率
+         ====================================================================== -->
+    <section id="panel-ratio" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">建蔽率・容積率の計算</h2>
+          <p class="panel-desc">計画数値の算出、緩和・前面道路制限の判定、および建築面積・延べ床面積の算入基準を確認できます。</p>
+        </div>
+        <button type="button" id="btn-clear-ratio" class="btn">クリア</button>
+      </div>
+
+      <!-- 共通保存バー -->
+      <div class="save-bar">
+        <span class="save-bar-label">結果の保存</span>
+        <input type="text" id="memo-ratio" class="save-bar-input" placeholder="メモ・案件名（任意・空欄時は自動命名）">
+        <button type="button" class="btn btn-primary btn-save-trigger" data-save-tool="ratio">結果を保存</button>
+      </div>
+
+      <div class="grid-12">
+        <!-- 左：入力 -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">基本面積</h3>
+            </div>
+            <div class="field">
+              <label for="r-site" class="field-label">敷地面積</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="r-site" class="input-control input-num ratio-inp" placeholder="例: 150.00">
+                <span class="input-unit">㎡</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="r-bldg" class="field-label">建築面積</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="r-bldg" class="input-control input-num ratio-inp" placeholder="例: 75.00">
+                <span class="input-unit">㎡</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="r-floor" class="field-label">延べ床面積 <span class="field-hint">※容積率対象面積</span></label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="r-floor" class="input-control input-num ratio-inp" placeholder="例: 135.00">
+                <span class="input-unit">㎡</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">指定値・緩和・前面道路条件</h3>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="r-max-bcr" class="field-label">指定建蔽率</label>
+                <div class="input-wrap">
+                  <input type="number" step="any" min="0" id="r-max-bcr" class="input-control input-num ratio-inp" placeholder="60">
+                  <span class="input-unit mono">%</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="r-max-far" class="field-label">指定容積率</label>
+                <div class="input-wrap">
+                  <input type="number" step="any" min="0" id="r-max-far" class="input-control input-num ratio-inp" placeholder="200">
+                  <span class="input-unit mono">%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:6px; padding-top:8px; border-top:1px solid #ECEFF2;">
+              <div class="field-label">建蔽率の緩和規定</div>
+              <label class="check-row">
+                <input type="checkbox" id="r-corner" class="ratio-inp">
+                <span>角地緩和（特定行政庁指定） +10%</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="r-fire" class="ratio-inp">
+                <span>防火地域内耐火建築物等 +10%</span>
+              </label>
+            </div>
+
+            <div class="grid-2" style="margin-top:10px; padding-top:10px; border-top:1px solid #ECEFF2;">
+              <div class="field">
+                <label for="r-road" class="field-label">前面道路幅員</label>
+                <div class="input-wrap">
+                  <input type="number" step="any" min="0" id="r-road" class="input-control input-num ratio-inp" placeholder="4.0">
+                  <span class="input-unit mono">m</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="r-coeff" class="field-label">法定乗数</label>
+                <select id="r-coeff" class="select-control ratio-inp">
+                  <option value="0.4">住居系 (0.4)</option>
+                  <option value="0.6">その他 (0.6)</option>
+                  <option value="none">制限なし (12m以上)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右：結果と公式 -->
+        <div>
+          <!-- 建蔽率結果 -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">建蔽率（BCR）判定</h3>
+              <span id="out-bcr-badge" class="badge badge-neutral">未判定</span>
+            </div>
+            <div class="kpi-grid kpi-grid-3">
+              <div class="kpi-box">
+                <div class="kpi-label">計画建蔽率 / 上限</div>
+                <div id="out-bcr-val" class="kpi-val kpi-val-lg">-- %</div>
+                <div id="out-bcr-limit" class="kpi-sub mono">上限: -- %</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">許容建築面積</div>
+                <div id="out-bcr-allow" class="kpi-val">-- ㎡</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">残余 / 超過面積</div>
+                <div id="out-bcr-diff" class="kpi-val">-- ㎡</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 容積率結果 -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">容積率（FAR）判定</h3>
+              <span id="out-far-badge" class="badge badge-neutral">未判定</span>
+            </div>
+            <div class="kpi-grid kpi-grid-3">
+              <div class="kpi-box">
+                <div class="kpi-label">計画容積率 / 適用上限</div>
+                <div id="out-far-val" class="kpi-val kpi-val-lg">-- %</div>
+                <div id="out-far-limit" class="kpi-sub mono">適用上限: -- %</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">許容延べ床面積</div>
+                <div id="out-far-allow" class="kpi-val">-- ㎡</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">残余 / 超過面積</div>
+                <div id="out-far-diff" class="kpi-val">-- ㎡</div>
+              </div>
+            </div>
+            <div id="out-far-note" class="note-box mono" style="margin-top:12px;">
+              前面道路制限：指定容積率と「前面道路幅員×法定乗数」のうち小さい方が適用上限となります。
+            </div>
+          </div>
+
+          <!-- 計算公式ボックス -->
+          <div class="formula-box">
+            <h4 class="formula-title">計算公式</h4>
+            <ul class="formula-list">
+              <li>建蔽率(%) = 建築面積 ÷ 敷地面積 × 100</li>
+              <li>容積率(%) = 延べ床面積 ÷ 敷地面積 × 100</li>
+              <li>前面道路制限(幅員12m未満) = 前面道路幅員(m) × 法定乗数(40% または 60%)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 用語解説 & 算入・不算入 徹底ガイド -->
+      <div class="card" style="margin-top:16px;">
+        <div class="card-header">
+          <h3 class="card-title">用語解説・算入基準ガイド（建蔽率・容積率に含まれる？含まれない？）</h3>
+        </div>
+
+        <div class="sub-tabs" role="tablist">
+          <button type="button" class="sub-tab is-active" data-guide="def">用語の定義</button>
+          <button type="button" class="sub-tab" data-guide="bcr">建蔽率（建築面積）の注意点</button>
+          <button type="button" class="sub-tab" data-guide="far">容積率（延べ床面積）の注意点</button>
+        </div>
+
+        <!-- 1. 用語の定義 -->
+        <div id="guide-def" class="guide-pane is-active">
+          <div class="def-list">
+            <div class="def-item">
+              <div class="def-term">敷地面積</div>
+              <p class="def-desc">建物を建てる土地の水平投影面積です。前面道路が幅員4m未満の場合に必要な「セットバック（道路後退）」部分は敷地面積に含まれません。</p>
+            </div>
+            <div class="def-item">
+              <div class="def-term">建築面積</div>
+              <p class="def-desc">建物を真上から見たときの水平投影面積（原則として外壁またはこれに代わる柱の中心線で囲まれた部分の面積）です。建蔽率の計算に使用します。</p>
+            </div>
+            <div class="def-item">
+              <div class="def-term">延べ床面積</div>
+              <p class="def-desc">建築物の各階の床面積の合計です。容積率の算定においては、一定の緩和規定（車庫・地下室・共用廊下等）により除外された後の「容積率対象延べ床面積」を使用します。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 建蔽率（建築面積）の注意点 -->
+        <div id="guide-bcr" class="guide-pane">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:22%;">部位・要素</th>
+                  <th style="width:13%;">区分</th>
+                  <th>建築面積（建蔽率）の算入基準・注意点</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>軒・ひさし・バルコニー・ベランダ</strong></td>
+                  <td><span class="badge badge-warn">条件付き</span></td>
+                  <td>外壁等の中心線から突き出し1m以下は不算入。1mを超える場合は、先端から1m後退した線から外壁中心線までを建築面積に算入。</td>
+                </tr>
+                <tr>
+                  <td><strong>テラス・ウッドデッキ</strong></td>
+                  <td><span class="badge badge-ok">含まない</span></td>
+                  <td>屋根がなく地面に接する開放的なものは原則「含まない」。ただし屋根がある場合や、下部を室内・倉庫等として利用する場合は算入対象。</td>
+                </tr>
+                <tr>
+                  <td><strong>玄関ポーチ・ピロティ</strong></td>
+                  <td><span class="badge badge-err">含む</span></td>
+                  <td>屋根と柱がある場合は原則「含む」（柱がなく壁から1m以下のひさし扱いとなる場合は不算入）。</td>
+                </tr>
+                <tr>
+                  <td><strong>カーポート・ガレージ</strong></td>
+                  <td><span class="badge badge-warn">条件付き</span></td>
+                  <td>屋根と柱があるため原則「含む」。ただし「高い開放性」の基準（外壁のない部分が連続4m以上、柱間隔2m以上、天井高2.1m以上等）を満たせば先端から1m後退の緩和あり。</td>
+                </tr>
+                <tr>
+                  <td><strong>サンルーム・囲われたテラス</strong></td>
+                  <td><span class="badge badge-err">含む</span></td>
+                  <td>屋根と壁で囲われているため、原則として建築面積に「含む」。</td>
+                </tr>
+                <tr>
+                  <td><strong>出窓</strong></td>
+                  <td><span class="badge badge-err">含む</span></td>
+                  <td>床面積は要件を満たせば不算入だが、建築面積は原則「含む」（突き出し1m以下でひさし扱いになる等、行政庁により扱いが分かれる場合あり）。</td>
+                </tr>
+                <tr>
+                  <td><strong>地下室（地階）</strong></td>
+                  <td><span class="badge badge-ok">含まない</span></td>
+                  <td>地盤面から高さ1m以下の部分は建築面積に「含まない」。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. 容積率（延べ床面積）の注意点 -->
+        <div id="guide-far" class="guide-pane">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:24%;">部位・要素</th>
+                  <th style="width:13%;">区分</th>
+                  <th>延べ床面積（容積率）の算入基準・緩和規定</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>バルコニー・ベランダ</strong></td>
+                  <td><span class="badge badge-warn">条件付き</span></td>
+                  <td>外壁中心線から2mまでは床面積に「含まない」（開放性がある場合）。2mを超える部分が算入対象。</td>
+                </tr>
+                <tr>
+                  <td><strong>ロフト（小屋裏収納）</strong></td>
+                  <td><span class="badge badge-ok">含まない</span></td>
+                  <td>天井高1.4m以下、かつ直下階の床面積の1/2未満などの要件を満たせば「含まない」（固定階段の可否は自治体により異なる）。</td>
+                </tr>
+                <tr>
+                  <td><strong>吹き抜け</strong></td>
+                  <td><span class="badge badge-ok">含まない</span></td>
+                  <td>床がない空間のため、床面積に「含まない」。</td>
+                </tr>
+                <tr>
+                  <td><strong>玄関ポーチ</strong></td>
+                  <td><span class="badge badge-ok">含まない</span></td>
+                  <td>原則「含まない」（周囲が壁等で囲まれ屋内とみなされる場合は算入）。</td>
+                </tr>
+                <tr>
+                  <td><strong>ビルトイン車庫・ガレージ</strong></td>
+                  <td><span class="badge badge-warn">条件付き</span></td>
+                  <td>延べ床面積全体の1/5（20%）を限度に容積率計算から除外可能。</td>
+                </tr>
+                <tr>
+                  <td><strong>住宅の地下室（地階）</strong></td>
+                  <td><span class="badge badge-warn">条件付き</span></td>
+                  <td>住宅用途の延べ床面積の1/3を限度に容積率計算から除外可能（天井が地盤面から1m以下などの要件あり）。</td>
+                </tr>
+                <tr>
+                  <td><strong>宅配ボックス設置部分</strong></td>
+                  <td><span class="badge badge-warn">条件付き</span></td>
+                  <td>延べ床面積の1/100を限度に容積率計算から不算入。</td>
+                </tr>
+                <tr>
+                  <td><strong>共同住宅の共用廊下・階段・EV昇降路</strong></td>
+                  <td><span class="badge badge-ok">含まない</span></td>
+                  <td>容積率算定の延べ床面積から除外されます。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="note-box" style="margin-top:14px;">
+          ※建築基準法および各自治体・特定行政庁の条例や審査基準によって細かな判断が異なる場合があります。確認申請や実務設計の際は、必ず所管の行政庁・確認検査機関にご確認ください。
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: 階段計算
+         ====================================================================== -->
+    <section id="panel-stair" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">階段計算（段数・蹴上・踏面）</h2>
+          <p class="panel-desc">階高から蹴上(R)・段数・水平全長を算出し、2R+Tの歩きやすさ指標と住宅用階段の法規基準を確認します。</p>
+        </div>
+        <button type="button" id="btn-clear-stair" class="btn">クリア</button>
+      </div>
+
+      <!-- 共通保存バー -->
+      <div class="save-bar">
+        <span class="save-bar-label">結果の保存</span>
+        <input type="text" id="memo-stair" class="save-bar-input" placeholder="メモ・案件名（任意・空欄時は自動命名）">
+        <button type="button" class="btn btn-primary btn-save-trigger" data-save-tool="stair">結果を保存</button>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <div class="btn-group" role="group" aria-label="階段計算モード">
+          <button type="button" id="st-mode-a" class="btn-group-item is-active">段数から蹴上を算出</button>
+          <button type="button" id="st-mode-b" class="btn-group-item">目標蹴上から推奨段数を算出</button>
+        </div>
+      </div>
+
+      <div class="grid-12 grid-12-stair">
+        <!-- 入力 -->
+        <div class="card" style="height:fit-content;">
+          <div class="card-header">
+            <h3 class="card-title">寸法入力</h3>
+          </div>
+          <div class="field">
+            <label for="st-h" class="field-label">階高 (H)</label>
+            <div class="input-wrap">
+              <input type="number" step="any" min="1" id="st-h" value="2800" class="input-control input-num stair-inp">
+              <span class="input-unit mono">mm</span>
+            </div>
+          </div>
+
+          <div id="st-wrap-steps" class="field">
+            <label for="st-steps" class="field-label">段数（蹴上げ数）</label>
+            <div class="input-wrap">
+              <input type="number" step="1" min="1" max="60" id="st-steps" value="14" class="input-control input-num stair-inp">
+              <span class="input-unit">段</span>
+            </div>
+          </div>
+
+          <div id="st-wrap-target" class="field hidden">
+            <label for="st-target-r" class="field-label">目標蹴上 (R)</label>
+            <div class="input-wrap">
+              <input type="number" step="any" min="50" max="300" id="st-target-r" value="200" class="input-control input-num stair-inp">
+              <span class="input-unit mono">mm</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="st-t" class="field-label">踏面 (T)</label>
+            <div class="input-wrap">
+              <input type="number" step="any" min="1" id="st-t" value="220" class="input-control input-num stair-inp">
+              <span class="input-unit mono">mm</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="st-w" class="field-label">階段有効幅 (W)</label>
+            <div class="input-wrap">
+              <input type="number" step="any" min="1" id="st-w" value="780" class="input-control input-num stair-inp">
+              <span class="input-unit mono">mm</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 結果＆SVG断面図 -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">算出結果・基準判定</h3>
+            </div>
+            <div class="kpi-grid kpi-grid-3">
+              <div class="kpi-box">
+                <div class="kpi-label">蹴上 (R)</div>
+                <div id="out-st-r" class="kpi-val kpi-val-lg">-- mm</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">踏面 (T)</div>
+                <div id="out-st-t" class="kpi-val">-- mm</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">段数 / 踏面数</div>
+                <div id="out-st-steps" class="kpi-val">-- 段 / --</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">水平全長 (L)</div>
+                <div id="out-st-len" class="kpi-val">-- mm</div>
+                <div class="kpi-sub">※最上段一体 (段数-1)×T</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">勾配角度</div>
+                <div id="out-st-deg" class="kpi-val">-- °</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">2R + T</div>
+                <div id="out-st-2rt" class="kpi-val">-- mm</div>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top:12px; padding-top:12px; border-top:1px solid #ECEFF2;">
+              <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-subtle); border:1px solid #E5E8EC; padding:8px 10px; border-radius:2px; font-size:12px;">
+                <span style="color:var(--text-sub);">歩きやすさ (2R+T: 550〜650)</span>
+                <span id="out-st-comfort" class="badge badge-neutral">--</span>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-subtle); border:1px solid #E5E8EC; padding:8px 10px; border-radius:2px; font-size:12px;">
+                <span style="color:var(--text-sub);">住宅基準法 (R≦230, T≧150, W≧750)</span>
+                <span id="out-st-law" class="badge badge-neutral">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">階段断面図（略図）</h3>
+              <span class="field-hint mono">UNIT: mm</span>
+            </div>
+            <div class="svg-box">
+              <svg id="stair-svg" viewBox="0 0 540 270"></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: 勾配計算
+         ====================================================================== -->
+    <section id="panel-slope" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">勾配計算</h2>
+          <p class="panel-desc">水平・垂直距離からの算出と、角度・%・寸・比率の相互変換を行います。</p>
+        </div>
+        <button type="button" id="btn-clear-slope" class="btn">クリア</button>
+      </div>
+
+      <!-- 共通保存バー -->
+      <div class="save-bar">
+        <span class="save-bar-label">結果の保存</span>
+        <input type="text" id="memo-slope" class="save-bar-input" placeholder="メモ・案件名（任意・空欄時は自動命名）">
+        <button type="button" class="btn btn-primary btn-save-trigger" data-save-tool="slope">結果を保存</button>
+      </div>
+
+      <div class="grid-2">
+        <!-- セクションA: 水平・垂直距離から計算 -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">A. 水平・垂直距離から計算</h3>
+            <span class="field-hint">単位共通 (mm / m)</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="sl-run" class="field-label">水平距離（底辺）</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="sl-run" value="3640" class="input-control input-num slope-a-inp">
+                <span class="input-unit mono">L</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="sl-rise" class="field-label">垂直距離（高さ）</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="sl-rise" value="1456" class="input-control input-num slope-a-inp">
+                <span class="input-unit mono">H</span>
+              </div>
+            </div>
+          </div>
+          <div class="kpi-grid" style="margin-top:12px;">
+            <div class="kpi-box">
+              <div class="kpi-label">斜辺長さ（実長）</div>
+              <div id="out-sl-hyp" class="kpi-val kpi-val-lg">--</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">勾配（角度 / %）</div>
+              <div id="out-sl-a-deg" class="kpi-val">-- ° / -- %</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">寸勾配 (10寸に対し)</div>
+              <div id="out-sl-a-sun" class="kpi-val">-- 寸</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">比率 (1 : X)</div>
+              <div id="out-sl-a-ratio" class="kpi-val">1 : --</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- セクションB: 勾配単位の相互変換 -->
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">B. 勾配単位の相互変換</h3>
+            <span class="field-hint">いずれか入力で即時変換</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="slb-deg" class="field-label">角度 (°)</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" max="89.99" id="slb-deg" data-stype="deg" class="input-control input-num slope-b-inp" placeholder="21.80">
+                <span class="input-unit mono">°</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="slb-pct" class="field-label">勾配 (%)</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="slb-pct" data-stype="pct" class="input-control input-num slope-b-inp" placeholder="40.00">
+                <span class="input-unit mono">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="slb-sun" class="field-label">寸勾配 (寸/10寸)</label>
+              <div class="input-wrap">
+                <input type="number" step="any" min="0" id="slb-sun" data-stype="sun" class="input-control input-num slope-b-inp" placeholder="4.00">
+                <span class="input-unit">寸</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="slb-ratio" class="field-label">比率 (1 / X の X)</label>
+              <div class="input-wrap">
+                <span class="input-prefix mono">1 /</span>
+                <input type="number" step="any" min="0.001" id="slb-ratio" data-stype="ratio" class="input-control input-num input-num-prefix slope-b-inp" placeholder="2.50">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SVG図解 -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">勾配図解（直角三角形）</h3>
+          <span id="slope-svg-mode" class="field-hint mono">RATIO / DIMENSION</span>
+        </div>
+        <div class="svg-box">
+          <svg id="slope-svg" viewBox="0 0 540 210"></svg>
+        </div>
+      </div>
+
+      <!-- 実務用勾配早見表 -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">実務用勾配早見表</h3>
+          <span class="field-hint">行をクリックすると「B. 相互変換」に反映されます</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>用途・名称</th>
+                <th class="num-cell">寸勾配</th>
+                <th class="num-cell">勾配 (%)</th>
+                <th class="num-cell">比率</th>
+                <th class="num-cell">角度 (°)</th>
+              </tr>
+            </thead>
+            <tbody id="slope-preset-tbody">
+              <tr class="clickable-row" data-sun="3">
+                <td>屋根勾配（3寸・緩勾配）</td>
+                <td class="num-cell">3.00 寸</td>
+                <td class="num-cell">30.00 %</td>
+                <td class="num-cell">1 / 3.33</td>
+                <td class="num-cell">16.70 °</td>
+              </tr>
+              <tr class="clickable-row" data-sun="4">
+                <td>屋根勾配（4寸・住宅標準）</td>
+                <td class="num-cell">4.00 寸</td>
+                <td class="num-cell">40.00 %</td>
+                <td class="num-cell">1 / 2.50</td>
+                <td class="num-cell">21.80 °</td>
+              </tr>
+              <tr class="clickable-row" data-sun="4.5">
+                <td>屋根勾配（4.5寸）</td>
+                <td class="num-cell">4.50 寸</td>
+                <td class="num-cell">45.00 %</td>
+                <td class="num-cell">1 / 2.22</td>
+                <td class="num-cell">24.23 °</td>
+              </tr>
+              <tr class="clickable-row" data-sun="5">
+                <td>屋根勾配（5寸・並勾配）</td>
+                <td class="num-cell">5.00 寸</td>
+                <td class="num-cell">50.00 %</td>
+                <td class="num-cell">1 / 2.00</td>
+                <td class="num-cell">26.57 °</td>
+              </tr>
+              <tr class="clickable-row" data-sun="6">
+                <td>屋根勾配（6寸・急勾配）</td>
+                <td class="num-cell">6.00 寸</td>
+                <td class="num-cell">60.00 %</td>
+                <td class="num-cell">1 / 1.67</td>
+                <td class="num-cell">30.96 °</td>
+              </tr>
+              <tr class="clickable-row" data-ratio="12">
+                <td>スロープ（1/12・屋内バリアフリー標準）</td>
+                <td class="num-cell">0.83 寸</td>
+                <td class="num-cell">8.33 %</td>
+                <td class="num-cell">1 / 12</td>
+                <td class="num-cell">4.76 °</td>
+              </tr>
+              <tr class="clickable-row" data-ratio="15">
+                <td>スロープ（1/15・屋外標準）</td>
+                <td class="num-cell">0.67 寸</td>
+                <td class="num-cell">6.67 %</td>
+                <td class="num-cell">1 / 15</td>
+                <td class="num-cell">3.81 °</td>
+              </tr>
+              <tr class="clickable-row" data-ratio="20">
+                <td>スロープ（1/20・緩やかなアプローチ）</td>
+                <td class="num-cell">0.50 寸</td>
+                <td class="num-cell">5.00 %</td>
+                <td class="num-cell">1 / 20</td>
+                <td class="num-cell">2.86 °</td>
+              </tr>
+              <tr class="clickable-row" data-ratio="50">
+                <td>水勾配（1/50・バルコニー・土間等）</td>
+                <td class="num-cell">0.20 寸</td>
+                <td class="num-cell">2.00 %</td>
+                <td class="num-cell">1 / 50</td>
+                <td class="num-cell">1.15 °</td>
+              </tr>
+              <tr class="clickable-row" data-ratio="100">
+                <td>水勾配（1/100・屋上防水・排水等）</td>
+                <td class="num-cell">0.10 寸</td>
+                <td class="num-cell">1.00 %</td>
+                <td class="num-cell">1 / 100</td>
+                <td class="num-cell">0.57 °</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 5: 保存済み
+         ====================================================================== -->
+    <section id="panel-saved" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">保存済みの計算結果</h2>
+          <p class="panel-desc">ブラウザ（localStorage）に保存された計算履歴・お気に入りを管理し、いつでも再計算へ呼び出せます。</p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="btn-group" role="group" aria-label="表示切替">
+          <button type="button" id="flt-all" class="btn-group-item is-active">すべて</button>
+          <button type="button" id="flt-fav" class="btn-group-item">お気に入りのみ</button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label for="flt-tool" class="field-hint">ツール種別:</label>
+          <select id="flt-tool" class="select-control" style="width:auto; min-height:34px; padding:4px 10px; font-size:12px;">
+            <option value="all">すべて</option>
+            <option value="unit">単位変換</option>
+            <option value="ratio">建蔽率・容積率</option>
+            <option value="stair">階段計算</option>
+            <option value="slope">勾配計算</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="saved-list" class="saved-list"></div>
+
+      <!-- JSONデータ書き出し・読み込み -->
+      <div class="io-bar">
+        <span class="field-hint">端末間の移行やバックアップ用にJSON形式で入出力できます。</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btn-export-json" class="btn btn-sm">データ書き出し (JSON)</button>
+          <button type="button" id="btn-import-json" class="btn btn-sm">読み込み (JSON)</button>
+          <input type="file" id="input-import-file" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         Utilities
+         ====================================================================== */
+      const STORAGE_KEY = 'arch_calc_saved_v1';
+      const TOOL_LABELS = {
+        unit: '単位変換',
+        ratio: '建蔽率・容積率',
+        stair: '階段計算',
+        slope: '勾配計算'
+      };
+
+      function fmt(n, d = 3) {
+        if (!Number.isFinite(n)) return '';
+        return parseFloat(n.toFixed(d)).toString();
+      }
+
+      function fmtFixed(n, d = 2) {
+        if (!Number.isFinite(n)) return '--';
+        return n.toFixed(d);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-show'), 2200);
+      }
+
+      function copyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('クリップボードにコピーしました');
+        } catch (e) {
+          showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function nowString() {
+        const d = new Date();
+        const pad = (v) => String(v).padStart(2, '0');
+        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* ======================================================================
+         Top Tab Navigation
+         ====================================================================== */
+      const navTabs = document.querySelectorAll('.nav-tab');
+      const panels = document.querySelectorAll('.panel');
+
+      function switchTab(tabId) {
+        navTabs.forEach(t => t.classList.toggle('is-active', t.dataset.tab === tabId));
+        panels.forEach(p => p.classList.toggle('is-active', p.id === 'panel-' + tabId));
+        if (tabId === 'saved') renderSavedList();
+      }
+
+      navTabs.forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+      /* ======================================================================
+         TAB 1: 単位変換
+         ====================================================================== */
+      const LEN_TO_MM = { mm: 1, cm: 10, m: 1000, sun: 30.303, shaku: 303.03, ken: 1818.18 };
+      const TSUBO_SQM = 3.305785;
+      const lenInps = document.querySelectorAll('.len-inp');
+      const areaInps = document.querySelectorAll('.area-inp');
+      const joStdEl = document.getElementById('u-jo-std');
+      const joHintEl = document.getElementById('u-jo-hint');
+      let lastAreaUnit = 'sqm';
+
+      function calcLength(srcUnit, raw) {
+        if (raw === '' || isNaN(parseFloat(raw))) {
+          lenInps.forEach(i => { if (i.dataset.lunit !== srcUnit) i.value = ''; });
+          return;
+        }
+        const mm = parseFloat(raw) * LEN_TO_MM[srcUnit];
+        lenInps.forEach(i => {
+          const u = i.dataset.lunit;
+          if (u !== srcUnit) {
+            i.value = fmt(mm / LEN_TO_MM[u], u === 'mm' ? 2 : 4);
+          }
+        });
+      }
+
+      lenInps.forEach(i => i.addEventListener('input', e => calcLength(e.target.dataset.lunit, e.target.value)));
+
+      document.querySelectorAll('.quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mmEl = document.getElementById('u-mm');
+          mmEl.value = btn.dataset.mm;
+          calcLength('mm', btn.dataset.mm);
+        });
+      });
+
+      function calcArea(srcUnit, raw) {
+        lastAreaUnit = srcUnit;
+        const joVal = parseFloat(joStdEl.value);
+        if (raw === '' || isNaN(parseFloat(raw))) {
+          areaInps.forEach(i => { if (i.dataset.aunit !== srcUnit) i.value = ''; });
+          return;
+        }
+        const v = parseFloat(raw);
+        let sqm = v;
+        if (srcUnit === 'tsubo') sqm = v * TSUBO_SQM;
+        else if (srcUnit === 'jo') sqm = v * joVal;
+
+        areaInps.forEach(i => {
+          const u = i.dataset.aunit;
+          if (u !== srcUnit) {
+            if (u === 'sqm') i.value = fmt(sqm, 3);
+            else if (u === 'tsubo') i.value = fmt(sqm / TSUBO_SQM, 3);
+            else if (u === 'jo') i.value = fmt(sqm / joVal, 3);
+          }
+        });
+      }
+
+      areaInps.forEach(i => i.addEventListener('input', e => calcArea(e.target.dataset.aunit, e.target.value)));
+
+      joStdEl.addEventListener('change', () => {
+        joHintEl.textContent = `1畳=${joStdEl.value}㎡`;
+        const src = document.querySelector(`.area-inp[data-aunit="${lastAreaUnit}"]`);
+        if (src && src.value !== '') calcArea(lastAreaUnit, src.value);
+      });
+
+      document.getElementById('btn-clear-unit').addEventListener('click', () => {
+        lenInps.forEach(i => i.value = '');
+        areaInps.forEach(i => i.value = '');
+      });
+
+      /* ======================================================================
+         TAB 2: 建蔽率・容積率 + 解説ガイド
+         ====================================================================== */
+      const ratioInps = document.querySelectorAll('.ratio-inp');
+
+      function calcRatio() {
+        const site = parseFloat(document.getElementById('r-site').value);
+        const bldg = parseFloat(document.getElementById('r-bldg').value);
+        const floor = parseFloat(document.getElementById('r-floor').value);
+        const maxBcr = parseFloat(document.getElementById('r-max-bcr').value);
+        const maxFar = parseFloat(document.getElementById('r-max-far').value);
+        const corner = document.getElementById('r-corner').checked;
+        const fire = document.getElementById('r-fire').checked;
+        const road = parseFloat(document.getElementById('r-road').value);
+        const coeffRaw = document.getElementById('r-coeff').value;
+
+        const outBcrVal = document.getElementById('out-bcr-val');
+        const outBcrLim = document.getElementById('out-bcr-limit');
+        const outBcrAllow = document.getElementById('out-bcr-allow');
+        const outBcrDiff = document.getElementById('out-bcr-diff');
+        const outBcrBadge = document.getElementById('out-bcr-badge');
+
+        const outFarVal = document.getElementById('out-far-val');
+        const outFarLim = document.getElementById('out-far-limit');
+        const outFarAllow = document.getElementById('out-far-allow');
+        const outFarDiff = document.getElementById('out-far-diff');
+        const outFarBadge = document.getElementById('out-far-badge');
+        const outFarNote = document.getElementById('out-far-note');
+
+        // 建蔽率
+        const bonus = (corner ? 10 : 0) + (fire ? 10 : 0);
+        const effBcr = (!isNaN(maxBcr) && maxBcr > 0) ? Math.min(100, maxBcr + bonus) : null;
+        outBcrLim.textContent = effBcr !== null
+          ? `上限: ${fmt(effBcr, 1)}%${bonus > 0 ? ` (指定${fmt(maxBcr, 1)}+緩和${bonus})` : ''}`
+          : '上限: -- %';
+
+        if (site > 0 && !isNaN(bldg)) {
+          const bcr = (bldg / site) * 100;
+          outBcrVal.textContent = fmtFixed(bcr, 2) + ' %';
+
+          if (effBcr !== null) {
+            const allow = site * (effBcr / 100);
+            const diff = allow - bldg;
+            outBcrAllow.textContent = fmtFixed(allow, 2) + ' ㎡';
+            if (diff >= -0.0001) {
+              outBcrDiff.textContent = '+' + fmtFixed(Math.max(0, diff), 2) + ' ㎡';
+              outBcrDiff.className = 'kpi-val text-ok';
+              outBcrBadge.textContent = '適合';
+              outBcrBadge.className = 'badge badge-ok';
+            } else {
+              outBcrDiff.textContent = fmtFixed(diff, 2) + ' ㎡';
+              outBcrDiff.className = 'kpi-val text-err';
+              outBcrBadge.textContent = '超過';
+              outBcrBadge.className = 'badge badge-err';
+            }
+          } else {
+            outBcrAllow.textContent = '-- ㎡';
+            outBcrDiff.textContent = '-- ㎡';
+            outBcrDiff.className = 'kpi-val';
+            outBcrBadge.textContent = '上限未指定';
+            outBcrBadge.className = 'badge badge-neutral';
+          }
+        } else {
+          outBcrVal.textContent = '-- %';
+          outBcrAllow.textContent = '-- ㎡';
+          outBcrDiff.textContent = '-- ㎡';
+          outBcrDiff.className = 'kpi-val';
+          outBcrBadge.textContent = '未判定';
+          outBcrBadge.className = 'badge badge-neutral';
+        }
+
+        // 容積率（前面道路制限）
+        let roadLimit = null;
+        if (coeffRaw !== 'none' && !isNaN(road) && road > 0 && road < 12) {
+          roadLimit = road * parseFloat(coeffRaw) * 100;
+        }
+
+        let effFar = null;
+        let farReason = '';
+        if (!isNaN(maxFar) && maxFar > 0 && roadLimit !== null) {
+          if (roadLimit < maxFar) {
+            effFar = roadLimit;
+            farReason = `前面道路制限 ${fmtFixed(roadLimit, 1)}% (${road}m × ${coeffRaw} × 100) ＜ 指定容積率 ${fmtFixed(maxFar, 1)}% → 【前面道路制限を適用】`;
+          } else {
+            effFar = maxFar;
+            farReason = `指定容積率 ${fmtFixed(maxFar, 1)}% ≦ 前面道路制限 ${fmtFixed(roadLimit, 1)}% (${road}m × ${coeffRaw} × 100) → 【指定容積率を適用】`;
+          }
+        } else if (!isNaN(maxFar) && maxFar > 0) {
+          effFar = maxFar;
+          farReason = (coeffRaw === 'none' || road >= 12)
+            ? `前面道路制限なし（幅員12m以上） → 【指定容積率 ${fmtFixed(maxFar, 1)}% を適用】`
+            : `指定容積率 ${fmtFixed(maxFar, 1)}% を上限として判定しています。`;
+        } else if (roadLimit !== null) {
+          effFar = roadLimit;
+          farReason = `前面道路制限 ${fmtFixed(roadLimit, 1)}% (${road}m × ${coeffRaw} × 100) を上限として判定しています。`;
+        } else {
+          farReason = '前面道路制限：指定容積率と「前面道路幅員×法定乗数」のうち小さい方が適用上限となります。';
+        }
+
+        outFarLim.textContent = effFar !== null ? `適用上限: ${fmtFixed(effFar, 1)}%` : '適用上限: -- %';
+        outFarNote.textContent = farReason;
+
+        if (site > 0 && !isNaN(floor)) {
+          const far = (floor / site) * 100;
+          outFarVal.textContent = fmtFixed(far, 2) + ' %';
+
+          if (effFar !== null) {
+            const allow = site * (effFar / 100);
+            const diff = allow - floor;
+            outFarAllow.textContent = fmtFixed(allow, 2) + ' ㎡';
+            if (diff >= -0.0001) {
+              outFarDiff.textContent = '+' + fmtFixed(Math.max(0, diff), 2) + ' ㎡';
+              outFarDiff.className = 'kpi-val text-ok';
+              outFarBadge.textContent = '適合';
+              outFarBadge.className = 'badge badge-ok';
+            } else {
+              outFarDiff.textContent = fmtFixed(diff, 2) + ' ㎡';
+              outFarDiff.className = 'kpi-val text-err';
+              outFarBadge.textContent = '超過';
+              outFarBadge.className = 'badge badge-err';
+            }
+          } else {
+            outFarAllow.textContent = '-- ㎡';
+            outFarDiff.textContent = '-- ㎡';
+            outFarDiff.className = 'kpi-val';
+            outFarBadge.textContent = '上限未指定';
+            outFarBadge.className = 'badge badge-neutral';
+          }
+        } else {
+          outFarVal.textContent = '-- %';
+          outFarAllow.textContent = '-- ㎡';
+          outFarDiff.textContent = '-- ㎡';
+          outFarDiff.className = 'kpi-val';
+          outFarBadge.textContent = '未判定';
+          outFarBadge.className = 'badge badge-neutral';
+        }
+      }
+
+      ratioInps.forEach(i => {
+        i.addEventListener('input', calcRatio);
+        i.addEventListener('change', calcRatio);
+      });
+
+      document.getElementById('btn-clear-ratio').addEventListener('click', () => {
+        ['r-site', 'r-bldg', 'r-floor', 'r-max-bcr', 'r-max-far', 'r-road'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('r-corner').checked = false;
+        document.getElementById('r-fire').checked = false;
+        document.getElementById('r-coeff').value = '0.4';
+        calcRatio();
+      });
+
+      // 解説ガイド サブタブ
+      const subTabs = document.querySelectorAll('.sub-tab');
+      const guidePanes = document.querySelectorAll('.guide-pane');
+      subTabs.forEach(t => {
+        t.addEventListener('click', () => {
+          subTabs.forEach(x => x.classList.toggle('is-active', x === t));
+          guidePanes.forEach(p => p.classList.toggle('is-active', p.id === 'guide-' + t.dataset.guide));
+        });
+      });
+
+      /* ======================================================================
+         TAB 3: 階段計算
+         ====================================================================== */
+      let stairMode = 'A';
+      const stModeA = document.getElementById('st-mode-a');
+      const stModeB = document.getElementById('st-mode-b');
+      const stWrapSteps = document.getElementById('st-wrap-steps');
+      const stWrapTarget = document.getElementById('st-wrap-target');
+
+      function setStairMode(m) {
+        stairMode = m;
+        stModeA.classList.toggle('is-active', m === 'A');
+        stModeB.classList.toggle('is-active', m === 'B');
+        stWrapSteps.classList.toggle('hidden', m !== 'A');
+        stWrapTarget.classList.toggle('hidden', m !== 'B');
+        calcStair();
+      }
+
+      stModeA.addEventListener('click', () => setStairMode('A'));
+      stModeB.addEventListener('click', () => setStairMode('B'));
+
+      function drawStairSVG(H, steps, R, T, totalLen) {
+        const svg = document.getElementById('stair-svg');
+        if (!H || !steps || !T || steps < 1) {
+          svg.innerHTML = '<text x="270" y="135" text-anchor="middle" class="cad-text" fill="#7B8591">数値を入力すると断面図を描画します</text>';
+          return;
+        }
+
+        const padL = 70, padR = 65, padT = 32, padB = 52;
+        const drawW = 540 - padL - padR;
+        const drawH = 270 - padT - padB;
+        const treads = Math.max(1, steps - 1);
+        const run = Math.max(T, totalLen);
+        const scale = Math.min(drawW / run, drawH / H);
+
+        const wPx = run * scale;
+        const hPx = H * scale;
+        const x0 = padL + (drawW - wPx) / 2;
+        const y0 = padT + drawH;
+        const yTop = y0 - hPx;
+        const sw = wPx / treads;
+        const sh = hPx / steps;
+
+        let d = `M ${x0 - 20} ${y0} L ${x0} ${y0}`;
+        let cx = x0, cy = y0;
+        for (let i = 0; i < steps; i++) {
+          cy -= sh;
+          d += ` L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
+          if (i < steps - 1) {
+            cx += sw;
+            d += ` L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
+          }
+        }
+        const xEnd = cx;
+        d += ` L ${(xEnd + 24).toFixed(1)} ${yTop.toFixed(1)}`;
+
+        const dimX = xEnd + 36;
+        const dimY = y0 + 24;
+
+        svg.innerHTML = `
+          <line x1="${x0}" y1="${y0}" x2="${xEnd}" y2="${(yTop + sh).toFixed(1)}" class="cad-aux" />
+          <path d="${d}" class="cad-line" />
+          <!-- 階高 H -->
+          <line x1="${(xEnd + 24).toFixed(1)}" y1="${yTop.toFixed(1)}" x2="${(dimX + 4).toFixed(1)}" y2="${yTop.toFixed(1)}" class="cad-dim" />
+          <line x1="${x0.toFixed(1)}" y1="${y0}" x2="${(dimX + 4).toFixed(1)}" y2="${y0}" class="cad-dim" />
+          <line x1="${dimX.toFixed(1)}" y1="${yTop.toFixed(1)}" x2="${dimX.toFixed(1)}" y2="${y0}" class="cad-dim" />
+          <text x="${(dimX + 6).toFixed(1)}" y="${((yTop + y0) / 2 + 4).toFixed(1)}" class="cad-text-accent">H=${fmt(H, 0)}</text>
+          <!-- 水平全長 L -->
+          <line x1="${x0.toFixed(1)}" y1="${y0}" x2="${x0.toFixed(1)}" y2="${dimY + 4}" class="cad-dim" />
+          <line x1="${xEnd.toFixed(1)}" y1="${y0}" x2="${xEnd.toFixed(1)}" y2="${dimY + 4}" class="cad-dim" />
+          <line x1="${x0.toFixed(1)}" y1="${dimY}" x2="${xEnd.toFixed(1)}" y2="${dimY}" class="cad-dim" />
+          <text x="${((x0 + xEnd) / 2).toFixed(1)}" y="${dimY + 15}" text-anchor="middle" class="cad-text-accent">L=${fmt(totalLen, 0)} (${Math.max(0, steps - 1)}踏面)</text>
+          <!-- R/T 注記 -->
+          <text x="16" y="22" class="cad-text">段数: ${steps}段</text>
+          <text x="16" y="38" class="cad-text-accent">R = ${fmtFixed(R, 1)} mm</text>
+          <text x="16" y="54" class="cad-text-accent">T = ${fmt(T, 0)} mm</text>
+        `;
+      }
+
+      function calcStair() {
+        const H = parseFloat(document.getElementById('st-h').value);
+        const T = parseFloat(document.getElementById('st-t').value);
+        const W = parseFloat(document.getElementById('st-w').value);
+        let steps = 0, R = 0;
+
+        if (stairMode === 'A') {
+          steps = parseInt(document.getElementById('st-steps').value, 10);
+          if (H > 0 && steps > 0) R = H / steps;
+        } else {
+          const targetR = parseFloat(document.getElementById('st-target-r').value);
+          if (H > 0 && targetR > 0) {
+            steps = Math.max(1, Math.round(H / targetR));
+            R = H / steps;
+          }
+        }
+
+        const elR = document.getElementById('out-st-r');
+        const elT = document.getElementById('out-st-t');
+        const elSteps = document.getElementById('out-st-steps');
+        const elLen = document.getElementById('out-st-len');
+        const elDeg = document.getElementById('out-st-deg');
+        const el2RT = document.getElementById('out-st-2rt');
+        const elComfort = document.getElementById('out-st-comfort');
+        const elLaw = document.getElementById('out-st-law');
+
+        if (H > 0 && steps > 0 && T > 0) {
+          const treads = Math.max(0, steps - 1);
+          const totalLen = treads * T;
+          const deg = Math.atan(R / T) * (180 / Math.PI);
+          const val2rt = 2 * R + T;
+
+          elR.textContent = `${fmtFixed(R, 1)} mm`;
+          elT.textContent = `${fmt(T, 1)} mm`;
+          elSteps.textContent = `${steps} 段 / ${treads}`;
+          elLen.textContent = `${fmt(totalLen, 0)} mm`;
+          elDeg.textContent = `${fmtFixed(deg, 1)} °`;
+          el2RT.textContent = `${fmtFixed(val2rt, 1)} mm`;
+
+          if (val2rt >= 550 && val2rt <= 650) {
+            elComfort.textContent = '適正範囲';
+            elComfort.className = 'badge badge-ok';
+          } else {
+            elComfort.textContent = val2rt < 550 ? '狭い (550未満)' : '広い (650超過)';
+            elComfort.className = 'badge badge-warn';
+          }
+
+          const ng = [];
+          if (R > 230) ng.push('R>230');
+          if (T < 150) ng.push('T<150');
+          if (!isNaN(W) && W > 0 && W < 750) ng.push('W<750');
+          if (ng.length === 0) {
+            elLaw.textContent = '適合';
+            elLaw.className = 'badge badge-ok';
+          } else {
+            elLaw.textContent = `不適合 (${ng.join(', ')})`;
+            elLaw.className = 'badge badge-err';
+          }
+
+          drawStairSVG(H, steps, R, T, totalLen);
+        } else {
+          elR.textContent = '-- mm';
+          elT.textContent = '-- mm';
+          elSteps.textContent = '-- 段 / --';
+          elLen.textContent = '-- mm';
+          elDeg.textContent = '-- °';
+          el2RT.textContent = '-- mm';
+          elComfort.textContent = '--';
+          elComfort.className = 'badge badge-neutral';
+          elLaw.textContent = '--';
+          elLaw.className = 'badge badge-neutral';
+          drawStairSVG(0, 0, 0, 0, 0);
+        }
+      }
+
+      document.querySelectorAll('.stair-inp').forEach(i => i.addEventListener('input', calcStair));
+      document.getElementById('btn-clear-stair').addEventListener('click', () => {
+        ['st-h', 'st-steps', 'st-target-r', 'st-t', 'st-w'].forEach(id => document.getElementById(id).value = '');
+        calcStair();
+      });
+
+      /* ======================================================================
+         TAB 4: 勾配計算
+         ====================================================================== */
+      function drawSlopeSVG(deg, runLbl, riseLbl, hypLbl, modeText) {
+        const svg = document.getElementById('slope-svg');
+        document.getElementById('slope-svg-mode').textContent = modeText || 'RATIO / DIMENSION';
+        if (deg === null || isNaN(deg) || deg <= 0 || deg >= 90) {
+          svg.innerHTML = '<text x="270" y="105" text-anchor="middle" class="cad-text" fill="#7B8591">数値を入力すると勾配図を描画します</text>';
+          return;
+        }
+
+        const baseY = 175, leftX = 80, maxW = 330, maxH = 132;
+        const rad = deg * Math.PI / 180;
+        const tan = Math.tan(rad);
+        let w = maxW, h = w * tan;
+        if (h > maxH) { h = maxH; w = h / tan; }
+        w = Math.max(45, w);
+        h = Math.max(14, h);
+
+        const rightX = leftX + w;
+        const topY = baseY - h;
+        const arcR = Math.min(36, w * 0.45);
+        const arcX = leftX + arcR * Math.cos(rad);
+        const arcY = baseY - arcR * Math.sin(rad);
+
+        svg.innerHTML = `
+          <path d="M ${(rightX - 10).toFixed(1)} ${baseY} L ${(rightX - 10).toFixed(1)} ${baseY - 10} L ${rightX.toFixed(1)} ${baseY - 10}" class="cad-dim" />
+          <polygon points="${leftX},${baseY} ${rightX.toFixed(1)},${baseY} ${rightX.toFixed(1)},${topY.toFixed(1)}" fill="#EEF4F9" fill-opacity="0.7" stroke="#1D2228" stroke-width="1.5" />
+          <path d="M ${(leftX + arcR).toFixed(1)} ${baseY} A ${arcR} ${arcR} 0 0 0 ${arcX.toFixed(1)} ${arcY.toFixed(1)}" class="cad-dim" />
+          <text x="${(leftX + arcR + 6).toFixed(1)}" y="${baseY - 6}" class="cad-text-accent">${fmtFixed(deg, 2)}°</text>
+          <text x="${((leftX + rightX) / 2).toFixed(1)}" y="${baseY + 18}" text-anchor="middle" class="cad-text">底辺(水平): ${runLbl}</text>
+          <text x="${(rightX + 8).toFixed(1)}" y="${((baseY + topY) / 2 + 4).toFixed(1)}" class="cad-text">高さ(垂直): ${riseLbl}</text>
+          <text x="${((leftX + rightX) / 2 - 12).toFixed(1)}" y="${((baseY + topY) / 2 - 10).toFixed(1)}" text-anchor="end" class="cad-text-accent">斜辺: ${hypLbl}</text>
+        `;
+      }
+
+      function calcSlopeA() {
+        const run = parseFloat(document.getElementById('sl-run').value);
+        const rise = parseFloat(document.getElementById('sl-rise').value);
+        const elHyp = document.getElementById('out-sl-hyp');
+        const elDeg = document.getElementById('out-sl-a-deg');
+        const elSun = document.getElementById('out-sl-a-sun');
+        const elRat = document.getElementById('out-sl-a-ratio');
+
+        if (run > 0 && rise > 0) {
+          const tan = rise / run;
+          const deg = Math.atan(tan) * 180 / Math.PI;
+          const pct = tan * 100;
+          const sun = tan * 10;
+          const ratio = run / rise;
+          const hyp = Math.hypot(run, rise);
+
+          elHyp.textContent = fmt(hyp, 2);
+          elDeg.textContent = `${fmtFixed(deg, 2)} ° / ${fmtFixed(pct, 2)} %`;
+          elSun.textContent = `${fmtFixed(sun, 2)} 寸`;
+          elRat.textContent = `1 : ${fmtFixed(ratio, 2)}`;
+
+          drawSlopeSVG(deg, fmt(run, 2), fmt(rise, 2), fmt(hyp, 2), 'SECTION A: DIMENSION');
+        } else {
+          elHyp.textContent = '--';
+          elDeg.textContent = '-- ° / -- %';
+          elSun.textContent = '-- 寸';
+          elRat.textContent = '1 : --';
+          drawSlopeSVG(null);
+        }
+      }
+
+      const slopeBInps = document.querySelectorAll('.slope-b-inp');
+      function calcSlopeB(srcType, raw) {
+        if (raw === '' || isNaN(parseFloat(raw)) || parseFloat(raw) <= 0) {
+          slopeBInps.forEach(i => { if (i.dataset.stype !== srcType) i.value = ''; });
+          return;
+        }
+        const v = parseFloat(raw);
+        let tan = 0;
+        if (srcType === 'deg') {
+          if (v >= 90) return;
+          tan = Math.tan(v * Math.PI / 180);
+        } else if (srcType === 'pct') tan = v / 100;
+        else if (srcType === 'sun') tan = v / 10;
+        else if (srcType === 'ratio') tan = 1 / v;
+
+        const deg = Math.atan(tan) * 180 / Math.PI;
+        const pct = tan * 100;
+        const sun = tan * 10;
+        const ratio = 1 / tan;
+
+        slopeBInps.forEach(i => {
+          const t = i.dataset.stype;
+          if (t !== srcType) {
+            if (t === 'deg') i.value = fmt(deg, 2);
+            else if (t === 'pct') i.value = fmt(pct, 2);
+            else if (t === 'sun') i.value = fmt(sun, 2);
+            else if (t === 'ratio') i.value = fmt(ratio, 2);
+          }
+        });
+
+        const hypUnit = Math.hypot(10, sun);
+        drawSlopeSVG(deg, '10', fmtFixed(sun, 2), `${fmtFixed(hypUnit, 2)} (係数 ${fmtFixed(hypUnit / 10, 4)})`, 'SECTION B: RATIO (10:寸)');
+      }
+
+      document.querySelectorAll('.slope-a-inp').forEach(i => i.addEventListener('input', calcSlopeA));
+      slopeBInps.forEach(i => i.addEventListener('input', e => calcSlopeB(e.target.dataset.stype, e.target.value)));
+
+      document.querySelectorAll('#slope-preset-tbody tr').forEach(tr => {
+        tr.addEventListener('click', () => {
+          if (tr.dataset.sun) {
+            const el = document.getElementById('slb-sun');
+            el.value = tr.dataset.sun;
+            calcSlopeB('sun', tr.dataset.sun);
+          } else if (tr.dataset.ratio) {
+            const el = document.getElementById('slb-ratio');
+            el.value = tr.dataset.ratio;
+            calcSlopeB('ratio', tr.dataset.ratio);
+          }
+          showToast('相互変換欄に反映しました');
+        });
+      });
+
+      document.getElementById('btn-clear-slope').addEventListener('click', () => {
+        document.getElementById('sl-run').value = '';
+        document.getElementById('sl-rise').value = '';
+        slopeBInps.forEach(i => i.value = '');
+        calcSlopeA();
+      });
+
+      /* ======================================================================
+         TAB 5: 保存・お気に入り機能 (localStorage)
+         ====================================================================== */
+      let savedItems = [];
+      let filterFavOnly = false;
+      let filterTool = 'all';
+      let editingId = null;
+
+      function loadSaved() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          savedItems = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(savedItems)) savedItems = [];
+        } catch (e) {
+          savedItems = [];
+        }
+        updateBadge();
+      }
+
+      function persistSaved() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedItems));
+        } catch (e) {
+          showToast('保存容量の上限に達しています');
+        }
+        updateBadge();
+      }
+
+      function updateBadge() {
+        document.getElementById('saved-count-badge').textContent = savedItems.length;
+      }
+
+      function captureToolState(tool) {
+        if (tool === 'unit') {
+          const mm = document.getElementById('u-mm').value;
+          const m = document.getElementById('u-m').value;
+          const sqm = document.getElementById('u-sqm').value;
+          const tsubo = document.getElementById('u-tsubo').value;
+          const jo = document.getElementById('u-jo').value;
+          const state = {
+            mm, cm: document.getElementById('u-cm').value, m,
+            sun: document.getElementById('u-sun').value,
+            shaku: document.getElementById('u-shaku').value,
+            ken: document.getElementById('u-ken').value,
+            sqm, tsubo, jo,
+            joStd: joStdEl.value
+          };
+          const autoTitle = mm ? `単位変換：${mm}mm (${m}m)` : (sqm ? `単位変換：${sqm}㎡ (${tsubo}坪)` : '単位変換');
+          const parts = [];
+          if (mm) parts.push(`${mm}mm = ${m}m = ${state.shaku}尺`);
+          if (sqm) parts.push(`${sqm}㎡ = ${tsubo}坪 = ${jo}畳`);
+          return { autoTitle, summary: parts.join(' / ') || '入力値なし', state };
+        }
+
+        if (tool === 'ratio') {
+          const site = document.getElementById('r-site').value;
+          const bldg = document.getElementById('r-bldg').value;
+          const floor = document.getElementById('r-floor').value;
+          const state = {
+            site, bldg, floor,
+            maxBcr: document.getElementById('r-max-bcr').value,
+            maxFar: document.getElementById('r-max-far').value,
+            corner: document.getElementById('r-corner').checked,
+            fire: document.getElementById('r-fire').checked,
+            road: document.getElementById('r-road').value,
+            coeff: document.getElementById('r-coeff').value
+          };
+          const bcrTxt = document.getElementById('out-bcr-val').textContent;
+          const farTxt = document.getElementById('out-far-val').textContent;
+          const autoTitle = site ? `建蔽・容積：敷地${site}㎡` : '建蔽率・容積率';
+          const summary = `敷地:${site || '--'}㎡ / 建築:${bldg || '--'}㎡ (建蔽率 ${bcrTxt}) / 延床:${floor || '--'}㎡ (容積率 ${farTxt})`;
+          return { autoTitle, summary, state };
+        }
+
+        if (tool === 'stair') {
+          const h = document.getElementById('st-h').value;
+          const steps = document.getElementById('st-steps').value;
+          const targetR = document.getElementById('st-target-r').value;
+          const t = document.getElementById('st-t').value;
+          const w = document.getElementById('st-w').value;
+          const state = { mode: stairMode, h, steps, targetR, t, w };
+          const rOut = document.getElementById('out-st-r').textContent;
+          const stOut = document.getElementById('out-st-steps').textContent;
+          const lenOut = document.getElementById('out-st-len').textContent;
+          const autoTitle = h ? `階段：階高${h} / ${stOut.split('/')[0].trim()}` : '階段計算';
+          const summary = `H=${h || '--'}mm / ${stOut} / R=${rOut} / T=${t || '--'}mm / L=${lenOut}`;
+          return { autoTitle, summary, state };
+        }
+
+        if (tool === 'slope') {
+          const run = document.getElementById('sl-run').value;
+          const rise = document.getElementById('sl-rise').value;
+          const deg = document.getElementById('slb-deg').value;
+          const pct = document.getElementById('slb-pct').value;
+          const sun = document.getElementById('slb-sun').value;
+          const ratio = document.getElementById('slb-ratio').value;
+          const state = { run, rise, deg, pct, sun, ratio };
+          const hyp = document.getElementById('out-sl-hyp').textContent;
+          const aSun = document.getElementById('out-sl-a-sun').textContent;
+          const autoTitle = (run && rise) ? `勾配：${run}×${rise} (${aSun})` : (sun ? `勾配：${sun}寸 (${deg}°)` : '勾配計算');
+          const parts = [];
+          if (run && rise) parts.push(`水平${run}×垂直${rise} (斜辺${hyp}, ${aSun})`);
+          if (sun || deg) parts.push(`相互変換: ${sun}寸 / ${pct}% / ${deg}° / 1:${ratio}`);
+          return { autoTitle, summary: parts.join(' | ') || '入力値なし', state };
+        }
+        return { autoTitle: '計算結果', summary: '', state: {} };
+      }
+
+      function restoreToolState(item) {
+        const s = item.state || {};
+        if (item.tool === 'unit') {
+          document.getElementById('u-mm').value = s.mm || '';
+          document.getElementById('u-cm').value = s.cm || '';
+          document.getElementById('u-m').value = s.m || '';
+          document.getElementById('u-sun').value = s.sun || '';
+          document.getElementById('u-shaku').value = s.shaku || '';
+          document.getElementById('u-ken').value = s.ken || '';
+          joStdEl.value = s.joStd || '1.62';
+          joHintEl.textContent = `1畳=${joStdEl.value}㎡`;
+          document.getElementById('u-sqm').value = s.sqm || '';
+          document.getElementById('u-tsubo').value = s.tsubo || '';
+          document.getElementById('u-jo').value = s.jo || '';
+        } else if (item.tool === 'ratio') {
+          document.getElementById('r-site').value = s.site || '';
+          document.getElementById('r-bldg').value = s.bldg || '';
+          document.getElementById('r-floor').value = s.floor || '';
+          document.getElementById('r-max-bcr').value = s.maxBcr || '';
+          document.getElementById('r-max-far').value = s.maxFar || '';
+          document.getElementById('r-corner').checked = !!s.corner;
+          document.getElementById('r-fire').checked = !!s.fire;
+          document.getElementById('r-road').value = s.road || '';
+          document.getElementById('r-coeff').value = s.coeff || '0.4';
+          calcRatio();
+        } else if (item.tool === 'stair') {
+          document.getElementById('st-h').value = s.h || '';
+          document.getElementById('st-steps').value = s.steps || '';
+          document.getElementById('st-target-r').value = s.targetR || '';
+          document.getElementById('st-t').value = s.t || '';
+          document.getElementById('st-w').value = s.w || '';
+          setStairMode(s.mode === 'B' ? 'B' : 'A');
+        } else if (item.tool === 'slope') {
+          document.getElementById('sl-run').value = s.run || '';
+          document.getElementById('sl-rise').value = s.rise || '';
+          document.getElementById('slb-deg').value = s.deg || '';
+          document.getElementById('slb-pct').value = s.pct || '';
+          document.getElementById('slb-sun').value = s.sun || '';
+          document.getElementById('slb-ratio').value = s.ratio || '';
+          calcSlopeA();
+          if (s.sun && !(s.run && s.rise)) calcSlopeB('sun', s.sun);
+        }
+        switchTab(item.tool);
+        showToast('計算画面に呼び出しました');
+      }
+
+      // 保存ボタン共通イベント
+      document.querySelectorAll('.btn-save-trigger').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tool = btn.dataset.saveTool;
+          const memoInp = document.getElementById('memo-' + tool);
+          const { autoTitle, summary, state } = captureToolState(tool);
+          const title = memoInp.value.trim() || autoTitle;
+
+          savedItems.unshift({
+            id: 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            tool,
+            title,
+            createdAt: nowString(),
+            favorite: false,
+            summary,
+            state
+          });
+          persistSaved();
+          memoInp.value = '';
+          showToast('保存しました');
+        });
+      });
+
+      function renderSavedList() {
+        const container = document.getElementById('saved-list');
+        let list = savedItems.slice();
+        if (filterFavOnly) list = list.filter(i => i.favorite);
+        if (filterTool !== 'all') list = list.filter(i => i.tool === filterTool);
+
+        // お気に入りを上部に優先表示
+        list.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+
+        if (list.length === 0) {
+          container.innerHTML = '<div class="empty-state">保存された計算結果はありません。各計算画面の「結果を保存」ボタンから登録できます。</div>';
+          return;
+        }
+
+        container.innerHTML = list.map(item => {
+          const isEditing = editingId === item.id;
+          const starSvg = item.favorite
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
+
+          const titleBlock = isEditing
+            ? `<div class="saved-edit-row">
+                 <input type="text" class="input-control edit-title-inp" data-id="${item.id}" value="${escapeHtml(item.title)}" style="min-height:30px; padding:3px 8px; font-size:13px;">
+                 <button type="button" class="btn btn-primary btn-sm btn-save-edit" data-id="${item.id}">確定</button>
+                 <button type="button" class="btn btn-sm btn-cancel-edit">取消</button>
+               </div>`
+            : `<button type="button" class="star-btn ${item.favorite ? 'is-fav' : ''}" data-action="fav" data-id="${item.id}" title="お気に入り切替">${starSvg}</button>
+               <span class="badge badge-neutral">${TOOL_LABELS[item.tool] || item.tool}</span>
+               <span class="saved-title">${escapeHtml(item.title)}</span>`;
+
+          return `
+            <div class="saved-item ${item.favorite ? 'is-fav' : ''}">
+              <div class="saved-item-top">
+                <div class="saved-title-wrap">${titleBlock}</div>
+                <span class="saved-date">${escapeHtml(item.createdAt)}</span>
+              </div>
+              <div class="saved-summary">${escapeHtml(item.summary)}</div>
+              <div class="saved-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-action="load" data-id="${item.id}">計算画面に呼び出す</button>
+                <button type="button" class="btn btn-sm" data-action="copy" data-id="${item.id}">結果をコピー</button>
+                <button type="button" class="btn btn-sm" data-action="edit" data-id="${item.id}">タイトル編集</button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${item.id}">削除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('saved-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+
+        if (btn.classList.contains('btn-save-edit')) {
+          const inp = document.querySelector(`.edit-title-inp[data-id="${id}"]`);
+          const target = savedItems.find(i => i.id === id);
+          if (target && inp && inp.value.trim()) {
+            target.title = inp.value.trim();
+            persistSaved();
+            showToast('タイトルを更新しました');
+          }
+          editingId = null;
+          renderSavedList();
+          return;
+        }
+        if (btn.classList.contains('btn-cancel-edit')) {
+          editingId = null;
+          renderSavedList();
+          return;
+        }
+
+        const item = savedItems.find(i => i.id === id);
+        if (!item) return;
+
+        if (action === 'fav') {
+          item.favorite = !item.favorite;
+          persistSaved();
+          renderSavedList();
+        } else if (action === 'load') {
+          restoreToolState(item);
+        } else if (action === 'copy') {
+          copyText(`[${TOOL_LABELS[item.tool]}] ${item.title}\n${item.summary}\n(${item.createdAt})`);
+        } else if (action === 'edit') {
+          editingId = id;
+          renderSavedList();
+        } else if (action === 'delete') {
+          savedItems = savedItems.filter(i => i.id !== id);
+          persistSaved();
+          renderSavedList();
+          showToast('削除しました');
+        }
+      });
+
+      // フィルタ
+      const fltAll = document.getElementById('flt-all');
+      const fltFav = document.getElementById('flt-fav');
+      fltAll.addEventListener('click', () => {
+        filterFavOnly = false;
+        fltAll.classList.add('is-active');
+        fltFav.classList.remove('is-active');
+        renderSavedList();
+      });
+      fltFav.addEventListener('click', () => {
+        filterFavOnly = true;
+        fltFav.classList.add('is-active');
+        fltAll.classList.remove('is-active');
+        renderSavedList();
+      });
+      document.getElementById('flt-tool').addEventListener('change', (e) => {
+        filterTool = e.target.value;
+        renderSavedList();
+      });
+
+      // JSON書き出し・読み込み
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(savedItems, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'arch_calc_backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSONファイルを書き出しました');
+      });
+
+      const fileInp = document.getElementById('input-import-file');
+      document.getElementById('btn-import-json').addEventListener('click', () => fileInp.click());
+      fileInp.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!Array.isArray(parsed)) throw new Error('invalid');
+            const existingIds = new Set(savedItems.map(i => i.id));
+            let added = 0;
+            parsed.forEach(item => {
+              if (item && item.id && item.tool && !existingIds.has(item.id)) {
+                savedItems.push(item);
+                added++;
+              }
+            });
+            persistSaved();
+            renderSavedList();
+            showToast(`${added}件のデータを読み込みました`);
+          } catch (err) {
+            showToast('JSONファイルの形式が正しくありません');
+          }
+          fileInp.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      /* ======================================================================
+         Initial Render
+         ====================================================================== */
+      loadSaved();
+      calcStair();
+      calcSlopeA();
+    })();
+  </script>
+</body>
+</html>
